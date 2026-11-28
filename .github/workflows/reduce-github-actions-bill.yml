@@ -1,4 +1,4 @@
-name: Short-lived test results
+name: Test results without an artifact
 on:
   pull_request:
   workflow_dispatch:
@@ -17,10 +17,4 @@ jobs:
           go-version-file: go.mod
           cache: false
       - shell: bash
-        run: go test -json ./... | tee tests.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: test-results
-          path: tests.json
-          retention-days: 3
+        run: go test -count=1 ./... | tee -a "$GITHUB_STEP_SUMMARY"

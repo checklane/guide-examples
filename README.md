@@ -7,7 +7,7 @@ For a manual run, the workflow must already exist on the default branch. Choose 
 | Example | What to check |
 | --- | --- |
 | [Parallel Go checks](.github/workflows/speed-up-github-actions.yml) | The vet and test jobs have no dependency on one another. Compare their start times in the run. |
-| [Short-lived test results](.github/workflows/reduce-github-actions-bill.yml) | Download the test-results artifact and inspect its JSON lines. The workflow requests three days of retention for new uploads. |
+| [Short-lived test results](.github/workflows/reduce-github-actions-bill.yml) | Read the test result in the run summary. There should be zero uploaded artifacts. |
 | [Runner baseline](.github/workflows/github-hosted-runner-alternatives.yml) | Dispatch twice from the same unmodified branch. Select one runner each time and confirm both runs show the same commit before comparing job times. This fixture checks the setup; benchmark a representative workload before choosing a runner. |
 | [Cancel superseded PR tests](.github/workflows/github-actions-pull-request-costs.yml) | Push another commit to the same pull request while its first run is active. Check that the first run is cancelled and the second completes. A manual run alone doesn't demonstrate cancellation. |
 | [Reuse the pnpm store](.github/workflows/github-actions-pnpm-cache.yml) | Dispatch twice on the same branch and lockfile. Look for a saved store after a cache miss and a cache restore in the next run. Both installs still use the frozen lockfile. |
