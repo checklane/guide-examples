@@ -1,0 +1,28 @@
+name: Check a cache restore
+on:
+  push:
+    branches: [batch2-5]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: checklane-2vcpu
+    steps:
+      - id: restore
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache-probe
+          key: cache-probe-${{ github.run_id }}
+      - name: Check the restored file
+        env:
+          HIT: ${{ steps.restore.outputs.cache-hit }}
+        run: |
+          if [ "$HIT" = true ]; then
+            grep -Fx 'saved on first attempt' .cache-probe/marker
+            echo 'exact hit: restored marker'
+          else
+            test ! -e .cache-probe/marker
+            mkdir -p .cache-probe
+            echo 'saved on first attempt' > .cache-probe/marker
+            echo 'miss: wrote marker'
+          fi
