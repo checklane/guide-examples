@@ -7,6 +7,10 @@ permissions:
 jobs:
   test:
     runs-on: checklane-2vcpu
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -15,4 +19,4 @@ jobs:
         with:
           node-version: '24.22.3'
           package-manager-cache: false
-      - run: node --test --test-reporter=tap "test/*.test.cjs"
+      - run: node --test --test-reporter=tap --test-shard=${{ matrix.shard }}/2 "test/*.test.cjs"
