@@ -1,0 +1,67 @@
+name: Compare Go and Rust build caches
+on:
+  push:
+    branches: [batch2-3-services-v1]
+permissions:
+  contents: read
+jobs:
+  build:
+    name: ${{ matrix.service }} on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, checklane-2vcpu]
+        service: [blackbox_exporter, miniserve]
+        include:
+          - service: blackbox_exporter
+            repo: prometheus/blackbox_exporter
+            ref: 46ea0224f57b708fdff317f8872765a77ef64034
+          - service: miniserve
+            repo: svenstaro/miniserve
+            ref: 757207b76966ee3db3091a3b493714d188e55bd1
+    steps:
+      - run: nproc && test "$(nproc)" = 2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.repo }}
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - if: matrix.service == 'blackbox_exporter'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.2'
+          cache: false
+      - if: matrix.service == 'miniserve'
+        run: rustup toolchain install 1.94.0 --profile minimal
+      - name: Restore build cache
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build-cache
+          key: build-${{ github.run_id }}-${{ matrix.service }}-${{ matrix.runner }}
+      - name: Verify cache state
+        env:
+          HIT: ${{ steps.cache.outputs.cache-hit }}
+        run: |
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            test "$HIT" != true && test ! -e .build-cache
+          else
+            test "$HIT" = true && test -d .build-cache
+          fi
+      - name: Build Go service
+        if: matrix.service == 'blackbox_exporter'
+        env:
+          GOCACHE: ${{ github.workspace }}/.build-cache/go-build
+          GOMODCACHE: ${{ github.workspace }}/.build-cache/go-mod
+          CGO_ENABLED: '0'
+        run: go build -mod=readonly -buildvcs=false -v -o /tmp/blackbox_exporter .
+      - name: Build Rust service
+        if: matrix.service == 'miniserve'
+        env:
+          CARGO_HOME: ${{ github.workspace }}/.build-cache/cargo
+          CARGO_TARGET_DIR: ${{ github.workspace }}/.build-cache/target
+          CARGO_PROFILE_DEV_DEBUG: '0'
+          CARGO_INCREMENTAL: '0'
+        run: cargo +1.94.0 build --locked --verbose
