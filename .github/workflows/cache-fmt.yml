@@ -1,0 +1,44 @@
+name: Build with a cached fmt install
+on:
+  push:
+    branches: [revised-5-cache-inventory]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, checklane-2vcpu]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - name: Verify runner
+        run: |
+          nproc
+          test "$(nproc)" -eq 2
+          c++ --version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: fmtlib/fmt
+          ref: 208219daff58f2a7438f6931cc2ddc358acf33ef # 12.2.1
+          persist-credentials: false
+      - name: Restore fmt
+        id: fmt
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fmt-install
+          key: fmt-12.2.1-${{ matrix.runner }}-${{ github.run_id }}
+      - name: Build and install fmt on a miss
+        if: steps.fmt.outputs.cache-hit != 'true'
+        run: |
+          cmake -S . -B fmt-build -DFMT_TEST=OFF -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build fmt-build --parallel 2
+          cmake --install fmt-build --prefix "$PWD/fmt-install"
+          cp LICENSE fmt-install/LICENSE
+      - name: Build and run the upstream consumer
+        run: |
+          cmp LICENSE fmt-install/LICENSE
+          cmake -S test/find-package-test -B consumer -DFMT_DIR="$PWD/fmt-install/lib/cmake/fmt"
+          cmake --build consumer --target library-test --parallel 2
+          ./consumer/library-test cached-fmt | grep -Fx '1: cached-fmt'

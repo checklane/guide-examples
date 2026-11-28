@@ -1,0 +1,56 @@
+name: Observe GitHub toolchain cache inventory
+on:
+  push:
+    tags: ['revised-5-llvm-22.1.*']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  toolchain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check inventory before saving
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          inventory=$(gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/caches?per_page=100" --slurp)
+          jq -c '[.[].actions_caches[]|{id,key,ref,size_in_bytes,last_accessed_at}]' <<<"$inventory"
+          jq -e '[.[].actions_caches[] | select(
+            ((.ref=="refs/heads/revised-5-cache-inventory" and (.key|startswith("fmt-12.2.1-ubuntu-latest-"))) or
+             ((.ref|startswith("refs/tags/revised-5-llvm-")) and (.key|startswith("llvm-toolchain-revised-5-"))))|not)] | length==0' <<<"$inventory"
+      - name: Cache the release archive
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: llvm-toolchain-${{ github.ref_name }}
+          path: sdk
+      - name: Fetch and verify the upstream toolchain
+        run: |
+          version=${GITHUB_REF_NAME#revised-5-llvm-}
+          case "$version" in
+            22.1.3) sha=6e776c396895837a168a36d13e0b0e4552680eda58d8dab6aa5fb75e2c3d13ea ;;
+            22.1.4) sha=cdf232e3bc5d9909ddcf8cb7016802c6745a01e69a596747c684caa894a11567 ;;
+            22.1.5) sha=04dfa3ab6f1c332dd73a057daeb8f48cdaacdef24178f8eccddf2cbfa8944aa4 ;;
+            22.1.6) sha=c5ac8ef89ca39d30cb32e9b83772f995dd891c685ebc188d593c943a64d5f8b5 ;;
+            22.1.7) sha=edb0522b41e261819c06ea437d249f9b8acfa413d3805bc9920eec6fb76ff830 ;;
+            22.1.8) sha=df0e1ecf16caf3489a272a5eea4eec9b0d82878f6477fa309504f918a0006384 ;;
+            *) exit 1 ;;
+          esac
+          asset=LLVM-$version-Linux-X64.tar.xz
+          mkdir -p sdk
+          if [ ! -f "sdk/$asset" ]; then
+            curl -fLSs "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/$asset" -o "sdk/$asset"
+          fi
+          echo "$sha  sdk/$asset" | sha256sum -c
+      - name: Save the verified archive
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: llvm-toolchain-${{ github.ref_name }}
+          path: sdk
+      - name: List cache entries after save
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/caches?per_page=100" --jq '.actions_caches[]|[.id,.key,.ref,.size_in_bytes,.last_accessed_at]|@tsv'
