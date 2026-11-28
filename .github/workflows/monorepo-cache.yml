@@ -1,0 +1,34 @@
+name: Check monorepo task caches
+on:
+  push:
+    branches: [batch2-1]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: checklane-2vcpu
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Compare cold and cached outputs
+        shell: bash
+        run: |
+          for tool in turbo nx; do
+            for pass in cold warm; do
+              rm -rf packages/sample/dist
+              if [[ "$tool" == turbo ]]; then
+                pnpm exec turbo run build --filter=sample --cache=local:rw
+              else
+                pnpm exec nx run sample:build --skipRemoteCache
+              fi
+              cmp packages/sample/input.txt packages/sample/dist/result.txt
+              echo "$tool $pass: output matches input"
+            done
+          done

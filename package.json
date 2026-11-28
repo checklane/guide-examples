@@ -2,6 +2,14 @@
   "name": "guide-fixtures",
   "private": true,
   "packageManager": "pnpm@12.11.2",
-  "scripts": {"test": "node --test numeric.test.cjs"},
-  "dependencies": {"is-number": "7.0.0"}
+  "scripts": {
+    "test": "node --test numeric.test.cjs"
+  },
+  "dependencies": {
+    "is-number": "7.0.0"
+  },
+  "devDependencies": {
+    "nx": "24.1.0",
+    "turbo": "2.11.13"
+  }
 }

@@ -1,0 +1,14 @@
+{
+  "targetDefaults": {
+    "build": {
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/input.txt",
+        "{projectRoot}/package.json"
+      ],
+      "outputs": [
+        "{projectRoot}/dist"
+      ]
+    }
+  }
+}
