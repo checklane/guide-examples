@@ -1,0 +1,11 @@
+FROM golang:1.26-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -mod=readonly -o /out/blackbox_exporter .
+
+FROM scratch
+COPY --from=build /out/blackbox_exporter /blackbox_exporter
+COPY blackbox.yml LICENSE NOTICE /
+ENTRYPOINT ["/blackbox_exporter"]
