@@ -17,10 +17,6 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file-inline: |
-            FROM scratch
-            COPY defaults.txt /defaults.txt
-            COPY message.txt /message.txt
           outputs: type=local,dest=./result
           cache-from: type=gha,scope=message-image
           cache-to: type=gha,scope=message-image,mode=max
