@@ -1,0 +1,25 @@
+name: Runner baseline
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner to compare on this revision
+        type: choice
+        required: true
+        default: checklane-2vcpu
+        options: [checklane-2vcpu, ubuntu-latest]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test -count=1 ./...
