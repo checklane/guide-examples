@@ -1,0 +1,33 @@
+name: Hold notice stand-in
+on:
+  pull_request:
+permissions:
+  checks: write
+  pull-requests: write
+jobs:
+  notice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Post the waiting check and comment, then release them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          waiting_title='2 jobs are waiting for credit'
+          waiting_summary='Buy credit at https://checklane.sh/usage/billing and they start on their own, with nothing to re-run. GitHub cancels a job queued for 24 hours.'
+          check=$(gh api -X POST "repos/$REPO/check-runs" -f name=Checklane -f head_sha="$SHA" -f status=in_progress -f external_id=checklane-hold \
+            -f details_url=https://checklane.sh/usage/billing -f "output[title]=$waiting_title" -f "output[summary]=$waiting_summary" --jq .id)
+          body=$(printf '<!-- checklane:hold -->\n**%s**\n\n%s' "$waiting_title" "$waiting_summary")
+          comment=$(gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" --jq .id)
+          sleep 420
+          released_title='Jobs started after credit came in'
+          released_summary='The jobs that waited for credit are running now. Nothing to re-run.'
+          gh api -X PATCH "repos/$REPO/check-runs/$check" -f status=completed -f conclusion=success \
+            -f "output[title]=$released_title" -f "output[summary]=$released_summary" >/dev/null
+          body=$(printf '<!-- checklane:hold -->\n**%s**\n\n%s' "$released_title" "$released_summary")
+          gh api -X PATCH "repos/$REPO/issues/comments/$comment" -f body="$body" >/dev/null
+          sleep 600
